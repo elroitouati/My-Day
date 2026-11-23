@@ -6,6 +6,18 @@ import { occurrencesInRange } from './recurrence';
 import { timeToMinutes } from './dates';
 
 export const PANMATZ_CATEGORY = { id: 'panmatz', name: 'פנמ"צ', color: '#E0A100' };
+// סוגי פריטים מפנמ"צ — לפי הקידומת של goal_id ("exam:..." / "stage:..." / בלי = אימון)
+export const PANMATZ_KINDS = {
+  workout: { name: 'פנמ"צ', icon: 'barbell-outline', color: '#E0A100', fallback: 'אימון' },
+  exam: { name: 'פסיכוטכני', icon: 'school-outline', color: '#6C5CFF', fallback: 'לימוד' },
+  stage: { name: 'שלבי קבלה', icon: 'flag-outline', color: '#14B8A6', fallback: 'שלב' },
+  task: { name: 'פנמ"צ', icon: 'checkbox-outline', color: '#E0A100', fallback: 'משימה' },
+};
+export function panmatzKind(goalId) {
+  const prefix = String(goalId || '').split(':')[0];
+  return PANMATZ_KINDS[prefix] && prefix !== 'workout' ? prefix : 'workout';
+}
+
 export const CALENDAR_CATEGORY = { id: 'calendar', name: 'יומן', color: '#4C8DFF' };
 export const UNCATEGORIZED = { id: null, name: '', color: '#9AA0B4' }; // משימה בלי קטגוריה: אפור, בלי שם
 
@@ -67,16 +79,19 @@ export function buildRangeItems(startKey, endKey, data, today) {
 
   for (const p of data.panmatz || []) {
     if (p.deleted || p.date < startKey || p.date > endKey) continue;
+    const kind = panmatzKind(p.goal_id);
+    const k = PANMATZ_KINDS[kind];
     push(p.date, {
       uid: `panmatz:${p.goal_id}|${p.date}`,
       source: 'panmatz',
       id: p.goal_id,
       date: p.date,
-      title: p.title || 'אימון',
+      title: p.title || k.fallback,
       notes: p.target || '',
       subtitle: p.target || '',
-      color: PANMATZ_CATEGORY.color,
-      categoryName: PANMATZ_CATEGORY.name,
+      color: k.color,
+      categoryName: k.name,
+      panmatzKind: kind,
       startTime: null,
       endTime: null,
       recurring: false,

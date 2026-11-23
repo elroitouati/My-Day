@@ -43,3 +43,14 @@ describe('last-write-wins sync', () => {
     expect(remoteWins(null, { updated_at: '2026-10-25T10:00:00Z' })).toBe(true);
   });
 });
+
+describe('panmatz kinds', () => {
+  const { panmatzKind } = require('../src/logic/dayItems');
+  test('kind comes from the goal_id prefix', () => {
+    expect(panmatzKind('g_123')).toBe('workout');
+    expect(panmatzKind('exam:practice')).toBe('exam');
+    expect(panmatzKind('stage:interview')).toBe('stage');
+    expect(panmatzKind('task:abc')).toBe('task');
+    expect(panmatzKind('weird:x')).toBe('workout');
+  });
+});

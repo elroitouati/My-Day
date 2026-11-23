@@ -34,3 +34,9 @@ test('timed calendar event is a bar', () => {
   const { chips } = monthChips([item({ title: 'פגישה', source: 'calendar', startTime: '09:00' })], 3);
   expect(chips[0].kind).toBe('bar');
 });
+
+test('panmatz items are grouped per kind', () => {
+  const p = (title, kind, done = false) => item({ title, source: 'panmatz', panmatzKind: kind, categoryName: kind === 'exam' ? 'פסיכוטכני' : 'פנמ"צ', done });
+  const { chips } = monthChips([p('ריצה', 'workout'), p('שכיבות', 'workout', true), p('תרגול', 'exam'), p('מילים', 'exam')], 10);
+  expect(chips.map((c) => c.title).sort()).toEqual(['פנמ"צ 1/2', 'פסיכוטכני 0/2'].sort());
+});

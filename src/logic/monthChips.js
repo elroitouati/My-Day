@@ -1,6 +1,6 @@
 // מה מוצג בתא של יום בתצוגת חודש: רשימת "צ'יפים" קצרה במקום נקודות.
 // אירועי יומן של יום שלם — פס מלא בצבע; משימות ואירועים עם שעה — פס צד צבעוני;
-// אימוני פנמ"צ — צ'יפ אחד מקובץ עם מונה, כדי שלא ימלאו את התא.
+// פריטי פנמ"צ — צ'יפ אחד מקובץ לכל סוג, עם מונה, כדי שלא ימלאו את התא.
 
 const PANMATZ_TITLE = 'פנמ"צ';
 
@@ -18,16 +18,23 @@ export function monthChips(items, capacity) {
       done: i.done,
     });
   }
-  if (panmatz.length) {
-    const done = panmatz.filter((p) => p.done).length;
+  // פריטי פנמ"צ — צ'יפ אחד לכל סוג (אימונים / פסיכוטכני / שלבים), עם מונה
+  const groups = new Map();
+  for (const p of panmatz) {
+    const k = p.panmatzKind || 'workout';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
+  }
+  for (const [k, list] of groups) {
+    const done = list.filter((p) => p.done).length;
     chips.push({
-      key: 'panmatz',
+      key: `panmatz-${k}`,
       kind: 'bar',
-      title: panmatz.length > 1 ? `${PANMATZ_TITLE} ${done}/${panmatz.length}` : panmatz[0].title,
-      color: panmatz[0].color,
+      title: list.length > 1 ? `${list[0].categoryName || PANMATZ_TITLE} ${done}/${list.length}` : list[0].title,
+      color: list[0].color,
       startTime: null,
-      done: done === panmatz.length,
-      missed: panmatz.some((p) => p.missed),
+      done: done === list.length,
+      missed: list.some((p) => p.missed),
     });
   }
   const rank = (c) => (c.kind === 'fill' ? 0 : c.title.startsWith('★') ? 1 : 2);

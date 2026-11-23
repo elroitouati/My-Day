@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import CheckCircle from './CheckCircle';
 import { colors, radius, shadow, space, text, tint, fs, font, layout, onColor, mix, IMPORTANT_RED } from '../design/tokens';
 import { formatTimeRange } from '../logic/dates';
+import { PANMATZ_KINDS } from '../logic/dayItems';
 import { useStyles, useTheme } from '../state/Theme';
 import { motion } from '../design/feedback';
 
@@ -75,7 +76,14 @@ export default function TaskCard({ item, index = 0, onToggle, onPress, onLongPre
             {item.title}
           </Text>
           <View style={styles.metaRow}>
-            {SOURCE_ICON[item.source] ? <Ionicons name={SOURCE_ICON[item.source]} size={13} color={solid ? ink : colors.ink3} style={styles.metaIcon} /> : null}
+            {(item.panmatzKind ? PANMATZ_KINDS[item.panmatzKind].icon : SOURCE_ICON[item.source]) ? (
+              <Ionicons
+                name={item.panmatzKind ? PANMATZ_KINDS[item.panmatzKind].icon : SOURCE_ICON[item.source]}
+                size={13}
+                color={solid ? ink : colors.ink3}
+                style={styles.metaIcon}
+              />
+            ) : null}
             {item.recurring ? <Ionicons name="repeat" size={13} color={solid ? ink : colors.ink3} style={styles.metaIcon} /> : null}
             <Text style={[styles.meta, solid && { color: ink, opacity: 0.85 }]} numberOfLines={1}>
               {meta}
