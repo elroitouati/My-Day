@@ -14,6 +14,7 @@ import { afterChange } from '../services/actions';
 import { REMINDER_OPTIONS } from '../services/notifications';
 import { parseRule, validateRule } from '../logic/recurrence';
 import { newId } from '../logic/editing';
+import { parseQuick } from '../logic/quickParse';
 import { formatHebDate, weekday, keyToDate, timeToMinutes, minutesToTime, todayKey, formatTimeRange, timeModeOf, timesFor, END_OF_DAY } from '../logic/dates';
 import { PALETTE, IMPORTANT_RED, colors, space, text, font, shadow, tint } from '../design/tokens';
 import { useStyles, useTheme } from '../state/Theme';
@@ -145,7 +146,14 @@ function TaskForm({ sheet, categories, settings, reloadMeta, onDone }) {
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
-  const suggestions = useMemo(() => (task ? [] : rankSuggestions(history, d.title)), [history, d.title, task]);
+  // הוספה מהירה: "ראשון 1100 להירשם למכון" → תזכורת ליום ולשעה (רק במשימה חדשה)
+  const [quickOff, setQuickOff] = useState(null); // הכותרת שעליה המשתמש ביטל את הפירוש
+  const quick = useMemo(() => {
+    if (task || quickOff === d.title) return null;
+    const now = new Date();
+    return parseQuick(d.title, todayKey(), now.getHours() * 60 + now.getMinutes());
+  }, [d.title, task, quickOff]);
+  const suggestions = useMemo(() => (task || quick ? [] : rankSuggestions(history, d.title)), [history, d.title, task, quick]);
   const catColor = d.category_id ? categories.find((c) => c.id === d.category_id)?.color : null;
   const applySuggestion = (h) => {
     haptic.tap();
@@ -196,7 +204,9 @@ function TaskForm({ sheet, categories, settings, reloadMeta, onDone }) {
   };
 
   const save = async () => {
-    const t = toTask(d);
+    const t = toTask(
+      quick ? { ...d, title: quick.title, repeat: 'once', date: quick.date, timeMode: 'range', start_time: quick.time, end_time: '', reminder: 0 } : d
+    );
     if (!t.title) return setError('צריך כותרת למשימה');
     if (t.kind === 'recurring' && !validateRule(t.rule)) return setError('בחר לפחות יום אחד בשבוע');
     if (t.end_time && timeToMinutes(t.end_time) <= timeToMinutes(t.start_time)) return setError('שעת הסיום צריכה להיות אחרי שעת ההתחלה');
@@ -252,12 +262,28 @@ function TaskForm({ sheet, categories, settings, reloadMeta, onDone }) {
           setError(null);
           setSuggestOpen(true);
         }}
-        placeholder="מה צריך לעשות?"
+        placeholder={task ? 'מה צריך לעשות?' : 'מה צריך לעשות? (או: ראשון 1100 להירשם למכון)'}
         autoFocus={!task}
         returnKeyType="done"
         onBlur={() => setTimeout(() => setSuggestOpen(false), 150)}
         onFocus={() => setSuggestOpen(true)}
       />
+      {quick ? (
+        <Animated.View entering={motion(FadeIn.duration(150))} style={styles.quick}>
+          <Ionicons name="alarm-outline" size={20} color={colors.brand} />
+          <View style={styles.quickTexts}>
+            <Text style={styles.quickTitle} numberOfLines={2}>
+              {quick.title}
+            </Text>
+            <Text style={styles.quickMeta}>
+              תזכורת · {quick.date === todayKey() ? 'היום' : formatHebDate(quick.date)} · {quick.time}
+            </Text>
+          </View>
+          <Pressable onPress={() => setQuickOff(d.title)} hitSlop={10} accessibilityLabel="לא תזכורת — לשמור כמו שכתוב">
+            <Ionicons name="close-circle" size={22} color={colors.ink3} />
+          </Pressable>
+        </Animated.View>
+      ) : null}
       {suggestOpen && suggestions.length ? (
         <Animated.View entering={motion(FadeIn.duration(150))} style={styles.suggest}>
           {suggestions.map((h, idx) => {
@@ -448,6 +474,19 @@ const TIME_MODES = [
 
 const makeStyles = () =>
   StyleSheet.create({
+    quick: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
+      backgroundColor: colors.brandSoft,
+      borderRadius: 16,
+      paddingHorizontal: space[3],
+      paddingVertical: space[2],
+      marginTop: space[2],
+    },
+    quickTexts: { flex: 1 },
+    quickTitle: { fontFamily: font.bold, fontSize: 15, color: colors.ink, textAlign: 'left' },
+    quickMeta: { fontFamily: font.medium, fontSize: 13, color: colors.brand, textAlign: 'left' },
     timeModes: { paddingHorizontal: space[3], paddingVertical: space[3], gap: space[2] },
     timeHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
     timeTitle: { fontFamily: font.bold, fontSize: 16, color: colors.ink, textAlign: 'left' },
