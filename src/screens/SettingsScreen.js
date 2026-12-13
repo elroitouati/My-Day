@@ -17,6 +17,7 @@ import { notificationPermission, requestNotificationPermission, REMINDER_OPTIONS
 import { hasCalendarPermission, requestCalendarPermission, listCalendars, refreshCalendarCache, disableCalendar } from '../services/calendar';
 import { supabaseConfigured, signIn, signUp, signOut, authErrorText } from '../services/supabase';
 import { syncPanmatz, getLastSyncError } from '../services/panmatzSync';
+import { getCloudStatus } from '../services/cloudSync';
 import { clearPanmatz, getLatestPanmatzDate } from '../db/repo';
 import { todayKey, formatHebDate } from '../logic/dates';
 import { PANMATZ_CATEGORY, UNCATEGORIZED } from '../logic/dayItems';
@@ -528,6 +529,18 @@ function PanmatzAccount() {
             }
           />
         ) : null}
+        <Row
+          icon="cloud-outline"
+          iconColor="#D97757"
+          title="המשימות של My Day בענן"
+          subtitle={
+            {
+              ok: 'מסונכרנות — העוזר רואה ויכול לערוך אותן',
+              missing: 'חסרות הטבלאות בשרת: צריך להריץ פעם אחת את supabase/myday_sync.sql',
+              error: `הסנכרון האחרון נכשל: ${authErrorText(getCloudStatus().error)}`,
+            }[getCloudStatus().state] || 'יסונכרנו בפתיחה הבאה'
+          }
+        />
         <Row
           icon="sync-outline"
           title="סנכרון עכשיו"

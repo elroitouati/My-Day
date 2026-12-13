@@ -4,9 +4,11 @@ import { markPanmatz, flushQueue } from './panmatzSync';
 import { emitDataChanged } from './events';
 import { refreshWidget } from '../widget/update';
 import { rescheduleNotifications } from './notifications';
+import { scheduleCloudSync } from './cloudSync';
 
 export async function afterChange({ widget = true } = {}) {
   emitDataChanged();
+  scheduleCloudSync();
   await Promise.allSettled([widget ? refreshWidget() : null, rescheduleNotifications()]);
 }
 

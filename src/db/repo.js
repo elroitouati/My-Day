@@ -378,3 +378,53 @@ export async function loadDay(key) {
 }
 
 export { itemKeyForTask, itemKeyForEvent };
+
+// ---------------------------------------------------------------------------
+//  סנכרון לענן (myday_*): צילום מצב מקומי, והחלת שורה שהגיעה מהשרת
+// ---------------------------------------------------------------------------
+export async function getCloudSnapshot(sinceDate) {
+  const db = await getDb();
+  const [tasks, categories, completions, skips] = await Promise.all([
+    db.getAllAsync('SELECT * FROM tasks'),
+    db.getAllAsync('SELECT * FROM categories'),
+    db.getAllAsync('SELECT item_key, date FROM completions WHERE date >= ?', sinceDate),
+    db.getAllAsync('SELECT task_id, date FROM skips'),
+  ]);
+  return { tasks, categories, completions, skips };
+}
+
+// s = שורה בצורה האחידה של cloudRows.shape; gone = מחיקה
+export async function applyCloudRow(table, s, gone) {
+  const db = await getDb();
+  if (table === 'tasks') {
+    if (gone) return deleteTaskRow(db, s.id);
+    const row = { ...s, rule: s.rule ? JSON.stringify(s.rule) : null };
+    const now = Date.now();
+    await db.runAsync(
+      `INSERT INTO tasks (${COLS.join(', ')}, created_at, updated_at) VALUES (${COLS.map(() => '?').join(', ')}, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET ${COLS.filter((c) => c !== 'id')
+         .map((c) => `${c} = excluded.${c}`)
+         .join(', ')}, updated_at = excluded.updated_at`,
+      ...COLS.map((c) => colValue(c, row[c])),
+      now,
+      now
+    );
+    return;
+  }
+  if (table === 'categories') {
+    if (gone) return db.runAsync('DELETE FROM categories WHERE id = ?', s.id);
+    await db.runAsync(
+      'INSERT INTO categories (id, name, color, sort) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color, sort = excluded.sort',
+      s.id,
+      s.name,
+      s.color,
+      s.sort
+    );
+    return;
+  }
+  if (table === 'completions') return setCompletion(s.item_key, s.date, !gone);
+  if (table === 'skips') {
+    if (gone) return db.runAsync('DELETE FROM skips WHERE task_id = ? AND date = ?', s.task_id, s.date);
+    await db.runAsync('INSERT OR IGNORE INTO skips (task_id, date) VALUES (?, ?)', s.task_id, s.date);
+  }
+}

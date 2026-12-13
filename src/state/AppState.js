@@ -8,6 +8,7 @@ import { fullRefresh } from '../services/refresh';
 import { afterChange } from '../services/actions';
 import { supabase, currentUser } from '../services/supabase';
 import { subscribePanmatz } from '../services/panmatzSync';
+import { subscribeCloud } from '../services/cloudSync';
 import { todayKey } from '../logic/dates';
 
 const Ctx = createContext(null);
@@ -81,7 +82,12 @@ export function AppStateProvider({ children }) {
 
   useEffect(() => {
     if (!user) return undefined;
-    return subscribePanmatz(user.id, () => afterChange());
+    const offPanmatz = subscribePanmatz(user.id, () => afterChange());
+    const offCloud = subscribeCloud(user.id); // המשימות של My Day — שינויים מהעוזר מגיעים מיד
+    return () => {
+      offPanmatz();
+      offCloud();
+    };
   }, [user]);
 
   const updateSetting = useCallback(async (key, value) => {
