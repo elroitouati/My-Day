@@ -12,6 +12,8 @@ export const PANMATZ_KINDS = {
   exam: { name: 'פסיכוטכני', icon: 'school-outline', color: '#6C5CFF', fallback: 'לימוד' },
   stage: { name: 'שלבי קבלה', icon: 'flag-outline', color: '#14B8A6', fallback: 'שלב' },
   task: { name: 'פנמ"צ', icon: 'checkbox-outline', color: '#E0A100', fallback: 'משימה' },
+  // משימות שהעוזר (Claude Duet) כותב ישר לטבלה — משימה רגילה, לא יעד של פנמ"צ
+  claude: { name: 'Claude', icon: 'sparkles-outline', color: '#D97757', fallback: 'משימה', notGoal: true },
 };
 export function panmatzKind(goalId) {
   const prefix = String(goalId || '').split(':')[0];
@@ -103,7 +105,7 @@ export function buildRangeItems(startKey, endKey, data, today) {
     byDate[date] = sortItems(byDate[date]).map((it) => ({
       ...it,
       // "פספוס" (אדום) רק לאימוני פנמ"צ. משימה רגילה שלא סומנה — רק "לא סומן", בלי שיפוט
-      missed: !!today && date < today && !it.done && it.source === 'panmatz',
+      missed: !!today && date < today && !it.done && it.source === 'panmatz' && !PANMATZ_KINDS[it.panmatzKind]?.notGoal,
       unmarked: !!today && date < today && !it.done && it.source !== 'panmatz',
     }));
   }

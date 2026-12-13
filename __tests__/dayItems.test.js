@@ -54,3 +54,16 @@ describe('panmatz kinds', () => {
     expect(panmatzKind('weird:x')).toBe('workout');
   });
 });
+
+describe('claude rows', () => {
+  const { buildRangeItems } = require('../src/logic/dayItems');
+  const data = (rows) => ({ tasks: [], skips: new Map(), completions: new Set(), categories: new Map(), calEvents: [], panmatz: rows });
+  test('shown with title and target, never "missed", hidden when deleted', () => {
+    const row = { date: '2026-12-13', goal_id: 'claude:lashon-study', title: 'למידה ללשון', target: 'מבחן ביום שלישי', done: 0, deleted: 0 };
+    const gone = { ...row, goal_id: 'claude:old', deleted: 1 };
+    const byDate = buildRangeItems('2026-12-13', '2026-12-13', data([row, gone]), '2026-12-14');
+    const items = byDate['2026-12-13'];
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ title: 'למידה ללשון', subtitle: 'מבחן ביום שלישי', panmatzKind: 'claude', missed: false });
+  });
+});

@@ -1,0 +1,96 @@
+From 60fa7290575abbb7a87e97e3f9519b844bfdd577 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 05:32:57 +0000
+Subject: [PATCH] Sync: leave rows that are not Panmatz's alone (e.g. claude:)
+
+Panmatz adopted every remote row into its 'pushed' record and, since it does
+not produce rows like claude:*, then marked them deleted=true on the next
+sync, so tasks other tools add for My Day vanished. Only goal ids without a
+prefix and exam:/stage:/task: rows are Panmatz's (ownsRow); others are not
+adopted, not applied and never deleted, including any already recorded.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01VhC1jupvmKnQxdFH5KaLW4
+---
+ scripts/test-sync.mjs   | 15 +++++++++++++++
+ src/sync/panmatzSync.js |  3 ++-
+ src/utils/syncRows.js   | 10 +++++++++-
+ 3 files changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/scripts/test-sync.mjs b/scripts/test-sync.mjs
+index 6ac5e3e..4350f31 100644
+--- a/scripts/test-sync.mjs
++++ b/scripts/test-sync.mjs
+@@ -194,5 +194,20 @@ t('applyDone עם מזהה exam לא משנה יעדי אימון', () => {
+   ok(S.applyDone(st, TODAY, 'exam:practice', true) === st);
+ });
+ 
++t('ownsRow: יעדים, exam, stage, task — כן; claude ושאר קידומות — לא', () => {
++  ok(S.ownsRow('goal-pushups') && S.ownsRow('pullups') && S.ownsRow('exam:practice') && S.ownsRow('stage:interview') && S.ownsRow('task:x'));
++  ok(!S.ownsRow('claude:lashon-study') && !S.ownsRow('other:abc'));
++});
++t('שורת claude שנכנסה ל-pushed לא מסומנת deleted', () => {
++  const foreign = { date: '2026-10-26', goal_id: 'claude:lashon-study', title: 'למידה ללשון', target: '', done: false, deleted: false };
++  const d = S.diffRows({}, { [S.rowKey(foreign)]: foreign }, '2026-10-25', '2026-10-25', '2026-10-27');
++  ok(d.length === 0);
++});
++t('יעד של פנמ"צ שנעלם עדיין מסומן deleted', () => {
++  const mine = { date: '2026-10-26', goal_id: 'goal-pushups', title: 'שכיבות', target: '', done: false, deleted: false };
++  const d = S.diffRows({}, { [S.rowKey(mine)]: mine }, '2026-10-25', '2026-10-25', '2026-10-27');
++  ok(d.length === 1 && d[0].deleted === true);
++});
++
+ console.log(`\n${pass} passed, ${fail} failed`);
+ process.exit(fail ? 1 : 0);
+diff --git a/src/sync/panmatzSync.js b/src/sync/panmatzSync.js
+index 647e010..ff546fc 100644
+--- a/src/sync/panmatzSync.js
++++ b/src/sync/panmatzSync.js
+@@ -16,6 +16,7 @@ import {
+   rowKey,
+   rowsForRange,
+   diffRows,
++  ownsRow,
+   enqueue,
+   applyRemoteDone,
+   EXAM,
+@@ -144,7 +145,7 @@ async function applyRemoteRows(rows) {
+   let touched = false;
+   const updates = [];
+   rows.forEach((r) => {
+-    if (!r || !r.date || !r.goal_id) return;
++    if (!r || !r.date || !r.goal_id || !ownsRow(r.goal_id)) return; // לא של פנמ"צ (למשל claude:) — לא נוגעים
+     const key = rowKey(r);
+     const mine = meta.queue.find((q) => rowKey(q) === key);
+     if (mine && ts(mine.updated_at) >= ts(r.updated_at)) return; // השינוי המקומי חדש יותר
+diff --git a/src/utils/syncRows.js b/src/utils/syncRows.js
+index 6923ea1..b74be4e 100644
+--- a/src/utils/syncRows.js
++++ b/src/utils/syncRows.js
+@@ -47,6 +47,14 @@ export const EXAM = 'exam:';
+ export const STAGE = 'stage:';
+ export const TASK = 'task:';
+ 
++// שורות ש"שייכות" לפנמ"צ: יעדי אימון (מזהה בלי קידומת) ו-exam: / stage: / task:.
++// שורות עם כל קידומת אחרת (למשל claude: — משימות שהעוזר כותב ל-My Day) לא של פנמ"צ:
++// היא לא מאמצת אותן, לא סופרת אותן, ולעולם לא מסמנת אותן deleted.
++export function ownsRow(goalId) {
++  const id = String(goalId || '');
++  return !id.includes(':') || id.startsWith(EXAM) || id.startsWith(STAGE) || id.startsWith(TASK);
++}
++
+ // מזהה שורה → סוג + מזהה פנימי
+ export function parseGoalId(goalId) {
+   const id = String(goalId || '');
+@@ -114,7 +122,7 @@ export function diffRows(current, pushed, todayKey, fromKey, toKey) {
+     if (!pushed[k] || signature(pushed[k]) !== signature(r)) out.push(r);
+   });
+   Object.entries(pushed).forEach(([k, p]) => {
+-    if (current[k] || p.deleted) return;
++    if (current[k] || p.deleted || !ownsRow(p.goal_id)) return;
+     if (p.date < todayKey || p.date < fromKey || p.date > toKey) return;
+     out.push({ ...p, deleted: true });
+   });
+-- 
+2.43.0
+
